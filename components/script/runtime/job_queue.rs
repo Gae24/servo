@@ -27,7 +27,7 @@ use malloc_size_of::MallocSizeOf;
 use script_bindings::callback::TracedCallback;
 use script_bindings::reflector::DomObject as _;
 use script_bindings::root::Dom;
-use script_bindings::settings_stack::{run_a_callback, run_a_script};
+use script_bindings::settings_stack::run_a_callback;
 
 use crate::dom::bindings::callback::ExceptionHandling;
 use crate::dom::bindings::codegen::Bindings::VoidFunctionBinding::VoidFunction;
@@ -279,19 +279,16 @@ pub(crate) fn job_queue_microtask_checkpoint(
             } else {
                 None
             };
-        let global_scope = unsafe { GlobalScope::from_object(execution_global.get()) };
-        run_a_script::<DomTypeHolder, _, _>(cx, &global_scope, |cx| {
-            let mut r = || {
-                let mut realm = AutoRealm::new_from_handle(cx, execution_global.handle());
-                let _ = unsafe { RunJSMicroTask(&mut realm, js_micro_task.handle()) };
-            };
-            if incumbent_global.get().is_null() {
-                r();
-            } else {
-                let global_scope = unsafe { GlobalScope::from_object(incumbent_global.get()) };
-                run_a_callback::<DomTypeHolder, _>(&global_scope, r);
-            }
-        });
+        let mut r = || {
+            let mut realm = AutoRealm::new_from_handle(cx, execution_global.handle());
+            let _ = unsafe { RunJSMicroTask(&mut realm, js_micro_task.handle()) };
+        };
+        if incumbent_global.get().is_null() {
+            r();
+        } else {
+            let global_scope = unsafe { GlobalScope::from_object(incumbent_global.get()) };
+            run_a_callback::<DomTypeHolder, _>(&global_scope, r);
+        }
     }
 
     // Step 4. For each environment settings object settingsObject whose responsible
